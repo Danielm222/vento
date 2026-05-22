@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Livello Vento</title>
+  <style>
+    :root {
+      --bg-top: #0f172a;
+      --bg-bottom: #1e293b;
+      --panel: rgba(15, 23, 42, 0.82);
+      --panel-border: rgba(148, 163, 184, 0.22);
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --accent: #eab308;
+      --accent-strong: #ca8a04;
+      --danger: #f87171;
+      --success: #4ade80;
+      --warning: #fdba74;
+      --shadow: 0 24px 70px rgba(2, 6, 23, 0.45);
+      --overlay: rgba(2, 6, 23, 0.76);
+      --sq-green: #22c55e;
+      --sq-red: #ef4444;
+      --sq-yellow: #f59e0b;
+      --sq-neutral: rgba(148, 163, 184, 0.25);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html { height: 100%; }
+
+    body {
+      margin: 0;
+      min-height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding:
+        max(18px, env(safe-area-inset-top))
+        max(16px, env(safe-area-inset-right))
+        max(18px, env(safe-area-inset-bottom))
+        max(16px, env(safe-area-inset-left));
+      font-family: Georgia, "Times New Roman", serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top, rgba(234, 179, 8, 0.22), transparent 30%),
+        linear-gradient(160deg, var(--bg-top), var(--bg-bottom));
+      touch-action: manipulation;
+    }
+
+    body.is-locked {
+      overflow: hidden;
+    }
+
+    .card {
+      position: relative;
+      width: min(100%, 760px);
+      padding: 32px;
+      border-radius: 24px;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(12px);
+    }
+
+    body.is-locked .card {
+      filter: blur(4px) saturate(0.7);
+      pointer-events: none;
+      user-select: none;
+    }
+
+    h1, h2 { margin-top: 0; line-height: 1.15; }
+    h1 { font-size: clamp(1.9rem, 5vw, 3.1rem); margin-bottom: 10px; }
+    h2 { font-size: clamp(1.35rem, 4vw, 2rem); margin-bottom: 18px; }
+
+    p {
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: 1.04rem;
+      line-height: 1.6;
+    }
+
+    .screen { display: none; }
+    .screen.active {
+      display: block;
+      animation: fadeIn 0.35s ease;
+    }
+
+    /* ── Quiz screen ── */
+    .question {
+      margin: 26px 0;
+      padding: 20px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .question-title {
+      margin: 0 0 14px;
+      color: var(--text);
+      font-size: 1.08rem;
+    }
+
+    .choices { display: grid; gap: 10px; }
+
+    .choice {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 52px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      cursor: pointer;
+      background: rgba(15, 23, 42, 0.55);
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+    .choice:hover { transform: translateX(4px); background: rgba(30, 41, 59, 0.95); }
+    .choice input { flex: 0 0 auto; }
+    input[type="radio"] { accent-color: var(--accent); }
+
+    .actions {
+      margin-top: 26px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+    }
+
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 14px 24px;
+      min-height: 52px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      color: white;
+      background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+      box-shadow: 0 14px 30px rgba(202, 138, 4, 0.32);
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+    button:hover:not(:disabled) { transform: translateY(-2px); }
+    button:disabled { cursor: not-allowed; opacity: 0.6; box-shadow: none; }
+
+    /* ── "Avanti un altro" game ── */
+    .game-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .game-timer {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.05em;
+      min-width: 80px;
+      text-align: right;
+    }
+
+    .game-timer.urgent { color: var(--danger); animation: pulse 0.5s infinite; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.55; }
+    }
+
+    /* Progress squares */
+    .progress-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 0 0 22px;
+    }
+
+    .progress-sq {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: var(--sq-neutral);
+      transition: background 0.3s ease, transform 0.2s ease;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .progress-sq.green  { background: var(--sq-green);  border-color: #16a34a; }
+    .progress-sq.red    { background: var(--sq-red);    border-color: #b91c1c; }
+    .progress-sq.yellow { background: var(--sq-yellow); border-color: #d97706; }
+    .progress-sq.current { transform: scale(1.15); border-color: var(--accent); }
+
+    /* Question card */
+    .aua-question-wrap {
+      padding: 26px;
+      border-radius: 20px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.1);
+      margin-bottom: 22px;
+      text-align: center;
+      min-height: 180px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .aua-qnumber {
+      font-size: 0.88rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .aua-qtext {
+      font-size: clamp(1.1rem, 3vw, 1.35rem);
+      color: var(--text);
+      line-height: 1.5;
+      margin: 0;
+      font-weight: 600;
+    }
+
+    /* Answer buttons */
+    .aua-answers {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 10px;
+    }
+
+    .aua-btn {
+      min-height: 64px;
+      border-radius: 18px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      padding: 16px 12px;
+      letter-spacing: 0.01em;
+      text-align: center;
+      cursor: pointer;
+      border: 2px solid rgba(255,255,255,0.12);
+      color: var(--text);
+      background: rgba(30, 41, 59, 0.75);
+      box-shadow: none;
+      transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    .aua-btn:hover:not(:disabled) {
+      transform: translateY(-3px);
+      background: rgba(234, 179, 8, 0.18);
+      border-color: var(--accent);
+      box-shadow: 0 8px 24px rgba(234,179,8,0.15);
+    }
+    .aua-btn:disabled { cursor: not-allowed; opacity: 0.5; transform: none; }
+    .aua-btn.flash-correct { background: rgba(34,197,94,0.3) !important; border-color: var(--sq-green) !important; }
+    .aua-btn.flash-wrong   { background: rgba(239,68,68,0.3)  !important; border-color: var(--sq-red)   !important; }
+
+    /* Feedback stripe */
+    .aua-feedback {
+      text-align: center;
+      min-height: 28px;
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      transition: opacity 0.3s;
+    }
+    .aua-feedback.ok    { color: var(--success); }
+    .aua-feedback.wrong { color: var(--danger);  }
+
+    /* ── Clue / success ── */
+    .clue {
+      margin-top: 22px;
+      padding: 22px;
+      border-left: 4px solid var(--accent);
+      border-radius: 0 18px 18px 0;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      white-space: pre-line;
+      font-size: 1.12rem;
+      line-height: 1.7;
+    }
+
+    /* ── Modals ── */
+    .modal-layer {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding:
+        max(18px, env(safe-area-inset-top))
+        max(16px, env(safe-area-inset-right))
+        max(18px, env(safe-area-inset-bottom))
+        max(16px, env(safe-area-inset-left));
+      background: var(--overlay);
+      z-index: 1000;
+    }
+    .modal-layer.visible { display: flex; animation: fadeIn 0.2s ease; }
+
+    .modal {
+      width: min(100%, 460px);
+      padding: 28px 26px;
+      border-radius: 22px;
+      background: #111827;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5);
+      text-align: center;
+    }
+    .modal-title  { margin: 0 0 12px; font-size: 1.45rem; color: var(--text); }
+    .modal-text   { margin: 0; color: var(--muted); line-height: 1.6; white-space: pre-line; }
+    .modal-actions { margin-top: 22px; display: flex; justify-content: center; }
+    .modal.warning .modal-title { color: var(--warning); }
+    .modal.error   .modal-title { color: var(--danger);  }
+    .modal.success .modal-title { color: var(--success); }
+
+    /* Rules modal */
+    .rules-list {
+      text-align: left;
+      margin: 14px 0 0;
+      padding: 0 0 0 18px;
+      color: var(--muted);
+      font-size: 0.97rem;
+      line-height: 1.75;
+    }
+    .rules-list li { margin-bottom: 6px; }
+    .rules-highlight {
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    /* Countdown modal */
+    .countdown-display {
+      font-size: 3.5rem;
+      font-weight: 700;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.05em;
+      margin: 16px 0 8px;
+      line-height: 1;
+    }
+    .countdown-display.done { color: var(--success); font-size: 2rem; }
+
+    /* Lock overlay */
+    .lock-overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding:
+        max(18px, env(safe-area-inset-top))
+        max(16px, env(safe-area-inset-right))
+        max(18px, env(safe-area-inset-bottom))
+        max(16px, env(safe-area-inset-left));
+      background: rgba(2, 6, 23, 0.88);
+      z-index: 1100;
+    }
+    .lock-overlay.visible { display: flex; }
+
+    .lock-box {
+      width: min(100%, 480px);
+      padding: 26px;
+      border-radius: 24px;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(248, 113, 113, 0.32);
+      text-align: center;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+    }
+    .lock-box h2 { margin-bottom: 12px; color: var(--danger); }
+    .lock-box p  { margin-bottom: 0; }
+
+    .lock-countdown {
+      margin-top: 16px;
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--warning);
+    }
+
+    .lock-bypass { margin-top: 20px; display: grid; gap: 12px; }
+    .lock-bypass input {
+      width: 100%;
+      min-height: 50px;
+      padding: 13px 15px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(15,23,42,0.82);
+      color: var(--text);
+      font-size: 1rem;
+      text-align: center;
+    }
+    .lock-bypass input::placeholder { color: #94a3b8; }
+    .lock-bypass button { width: 100%; min-height: 50px; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0);    }
+    }
+
+    @keyframes shakeX {
+      0%,100% { transform: translateX(0); }
+      20%,60% { transform: translateX(-8px); }
+      40%,80% { transform: translateX(8px); }
+    }
+
+    .shake { animation: shakeX 0.4s ease; }
+
+    @media (max-width: 640px) {
+      body { align-items: stretch; }
+      .card { width: 100%; padding: 22px 18px; border-radius: 20px; align-self: center; }
+      .question { padding: 16px; }
+      .choice   { min-height: 56px; }
+      .actions button { width: 100%; }
+      .modal, .lock-box { padding: 22px 18px; }
+      .aua-answers { grid-template-columns: 1fr; gap: 10px; }
+      .progress-sq { width: 22px; height: 22px; border-radius: 5px; }
+      .game-timer { font-size: 1.3rem; }
+      .countdown-display { font-size: 2.8rem; }
+    }
+  </style>
+</head>
+<body>
+  <main class="card" aria-live="polite">
+
+    <!-- ── SCHERMATA 1: Quiz ── -->
+    <section class="screen active" id="screen-quiz">
+      <h1>Livello Vento</h1>
+      <p>Rispondete correttamente alle due domande per continuare.</p>
+
+      <div class="question">
+        <h2 class="question-title">1. Che squadra siete?</h2>
+        <div class="choices">
+          <label class="choice"><input type="radio" name="team" value="squadra 1"> Squadra 1</label>
+          <label class="choice"><input type="radio" name="team" value="squadra 2"> Squadra 2</label>
+          <label class="choice"><input type="radio" name="team" value="squadra 3"> Squadra 3</label>
+        </div>
+      </div>
+
+      <div class="question">
+        <h2 class="question-title">2. A che livello siete arrivati?</h2>
+        <div class="choices">
+          <label class="choice"><input type="radio" name="level" value="livello 1"> Livello 1</label>
+          <label class="choice"><input type="radio" name="level" value="livello 2"> Livello 2</label>
+          <label class="choice"><input type="radio" name="level" value="livello 3"> Livello 3</label>
+          <label class="choice"><input type="radio" name="level" value="livello 4"> Livello 4</label>
+          <label class="choice"><input type="radio" name="level" value="livello 5"> Livello 5</label>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="check-quiz" type="button">Continua</button>
+      </div>
+    </section>
+
+    <!-- ── SCHERMATA 2: Avanti un altro! ── -->
+    <section class="screen" id="screen-riddle">
+      <div class="game-header">
+        <div>
+          <h1 style="margin-bottom:4px;">Avanti un altro!</h1>
+          <p style="margin:0;font-size:0.92rem;">Rispondi <strong style="color:var(--danger)">SBAGLIATO</strong> a tutte le domande</p>
+        </div>
+        <div class="game-timer" id="game-timer">00:00</div>
+      </div>
+
+      <div class="progress-bar" id="progress-bar"></div>
+
+      <div class="aua-question-wrap" id="aua-question-wrap">
+        <div class="aua-qnumber" id="aua-qnumber">Domanda 1 di 21</div>
+        <p class="aua-qtext" id="aua-qtext">Caricamento…</p>
+      </div>
+
+      <div class="aua-feedback" id="aua-feedback"></div>
+
+      <div class="aua-answers" id="aua-answers">
+        <button class="aua-btn" id="aua-btn-a" type="button"></button>
+        <button class="aua-btn" id="aua-btn-b" type="button"></button>
+      </div>
+    </section>
+
+    <!-- ── SCHERMATA 3: Successo ── -->
+    <section class="screen" id="screen-success">
+      <h1>Corretto!</h1>
+      <p>Avete risolto l'enigma. Potete svelare il prossimo indizio.</p>
+      <div class="actions">
+        <button id="reveal-clue-success" type="button">Svela prossimo indizio</button>
+      </div>
+      <div class="clue" id="clue-box-success" hidden>Brilla di luce rubata.
+Cambia forma ogni notte, eppure è sempre la stessa.</div>
+    </section>
+
+  </main>
+
+  <!-- ── Modals ── -->
+  <div class="modal-layer" id="modal-layer" aria-hidden="true">
+    <div class="modal" id="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <h2 class="modal-title" id="modal-title">Messaggio</h2>
+      <div id="modal-body-area">
+        <p class="modal-text" id="modal-text"></p>
+      </div>
+      <div class="modal-actions">
+        <button id="modal-button" type="button">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Countdown modal (post-game) ── -->
+  <div class="modal-layer" id="countdown-layer" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true">
+      <h2 class="modal-title" style="color:var(--accent);">🎉 Completato!</h2>
+      <p class="modal-text">Avete impiegato <strong id="time-used-label" style="color:var(--text);"></strong>.<br>Aspettate la metà del tempo prima di scoprire l'indizio.</p>
+      <div class="countdown-display" id="countdown-display"></div>
+      <div class="modal-actions">
+        <button id="countdown-reveal-btn" type="button" disabled style="opacity:0.4;">In attesa…</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Lock overlay ── -->
+  <div class="lock-overlay" id="lock-overlay">
+    <div class="lock-box">
+      <h2>Blocco attivo</h2>
+      <p id="lock-text">Rilevato comportamento scorretto, avviato blocco di 10 minuti.</p>
+      <div class="lock-countdown" id="lock-countdown"></div>
+      <div class="lock-bypass">
+        <input id="bypass-password" type="password" placeholder="Inserisci password di sblocco">
+        <button id="unlock-button" type="button">Sblocca</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ─────────────────────────────────────────────────────────────────────────
+    //  CONFIG
+    // ─────────────────────────────────────────────────────────────────────────
+    const BLOCK_STORAGE_KEY = "quizBlockUntil";
+    const BEHAVIOR_LOCK_MS  = 10 * 60 * 1000;
+
+    // 21 questions: each has text, optionA, optionB, and wrongAnswer ("A" or "B")
+    // wrongAnswer = the answer the player must click to ADVANCE (the "wrong" answer to the real question)
+    const QUESTIONS = [
+      { q: "Pigiama o cappotto: chi esce di casa indossa il?",              a: "Pigiama",       b: "Cappotto",    wrong: "A" },
+      { q: "Lavatrice o frigorifero: cosa si sbrina?",                      a: "Frigorifero",     b: "Lavatrice", wrong: "B" },
+      { q: "L'oliva o il cappero: cosa cresce sui muri?",                   a: "Oliva",       b: "Cappero",  wrong: "A" },
+      { q: "Un modo o un tempo: cos'è il trapassato di un verbo?",          a: "Modo",       b: "Tempo",    wrong: "A" },
+      { q: "Numeri o lettere: il codice di avviamento postale è senza?",    a: "Numeri",        b: "Lettere",     wrong: "A" },
+      { q: "Uomini o donne: nei ricchi e poveri ci sono due?",              a: "Uomini",        b: "Donne",       wrong: "B" },
+      { q: "La spina o la presa: per l'elettricista qual è il maschio?",    a: "Spina",      b: "Presa",    wrong: "B" },
+      { q: "Il gesso o la lavagna: cosa si fa con l'ardesia?",              a: "Gesso",      b: "Lavagna",  wrong: "A" },
+      { q: "Polso o gomito: una manica a 3/4 lascia scoperto il?",          a: "Polso",         b: "Gomito",      wrong: "B" },
+      { q: "Monza o Montecarlo: le curve di Lesmo sono nel circuito di?",   a: "Montecarlo",         b: "Monza",  wrong: "A" },
+      { q: "Un bacio o uno schiaffo: nei fumetti cosa indica uno smack?",   a: "Bacio",      b: "Schiaffo",wrong: "B" },
+      { q: "Marco Aurelio o Marco Antonio: chi visse avanti Cristo?",       a: "Marco Aurelio", b: "Marco Antonio",wrong: "A" },
+      { q: "Sale o scende: cosa fa un aereo in un vuoto d'aria?",           a: "Sale",          b: "Scende",      wrong: "A" },
+      { q: "Centurione o gladiatore: chi combatteva nell'esercito romano?", a: "Centurione",    b: "Gladiatore",  wrong: "B" },
+      { q: "La polenta o la cassoeula: cosa si fa con il mais?",            a: "Polenta",    b: "Cassoeula",wrong: "B" },
+      { q: "Padrino o testimone: cosa serve per sposarsi?",                 a: "Padrino",       b: "Testimone",   wrong: "A" },
+      { q: "Il collo o la manica: nella camicia cos'è alla coreana?",       a: "Collo",      b: "Manica",   wrong: "B" },
+      { q: "Il passato o il futuro: cosa si può rimpiangere?",              a: "Futuro",    b: "Passato",   wrong: "A" },
+      { q: "Medico o avvocato: chi fa il giuramento di Ippocrate?",         a: "Medico",        b: "Avvocato",    wrong: "B" },
+      { q: "La prosa o la poesia: cos'è scritto in versi?",                 a: "Prosa",      b: "Poesia",   wrong: "A" },
+      { q: "Il maschio o la femmina: quale canguro ha il marsupio?",        a: "Maschio",    b: "Femmina",  wrong: "A" },
+    ];
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  STATE
+    // ─────────────────────────────────────────────────────────────────────────
+    let currentQ       = 0;          // current question index (0‑based)
+    let squareStates   = [];         // "neutral" | "green" | "yellow" | "red" per ogni domanda
+    let gameStartTime  = null;       // Date.now() when game started
+    let gameTimerInterval = null;
+    let gameElapsedMs  = 0;          // final elapsed ms (set on completion)
+    let answersLocked  = false;
+
+    let behaviorLockUntil   = 0;
+    let behaviorLockTimerId = null;
+    let lockReasonShown     = false;
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  DOM REFS
+    // ─────────────────────────────────────────────────────────────────────────
+    const screens = {
+      quiz:    document.getElementById("screen-quiz"),
+      riddle:  document.getElementById("screen-riddle"),
+      success: document.getElementById("screen-success")
+    };
+
+    const modalLayer  = document.getElementById("modal-layer");
+    const modalBox    = document.getElementById("modal-box");
+    const modalTitle  = document.getElementById("modal-title");
+    const modalText   = document.getElementById("modal-text");
+    const modalButton = document.getElementById("modal-button");
+    const modalBodyArea = document.getElementById("modal-body-area");
+
+    const countdownLayer     = document.getElementById("countdown-layer");
+    const countdownDisplay   = document.getElementById("countdown-display");
+    const timeUsedLabel      = document.getElementById("time-used-label");
+    const countdownRevealBtn = document.getElementById("countdown-reveal-btn");
+
+    const lockOverlay         = document.getElementById("lock-overlay");
+    const lockText            = document.getElementById("lock-text");
+    const lockCountdown       = document.getElementById("lock-countdown");
+    const bypassPasswordInput = document.getElementById("bypass-password");
+    const unlockButton        = document.getElementById("unlock-button");
+
+    const gameTimerEl   = document.getElementById("game-timer");
+    const progressBar   = document.getElementById("progress-bar");
+    const auaQnumber    = document.getElementById("aua-qnumber");
+    const auaQtext      = document.getElementById("aua-qtext");
+    const auaFeedback   = document.getElementById("aua-feedback");
+    const auaBtnA       = document.getElementById("aua-btn-a");
+    const auaBtnB       = document.getElementById("aua-btn-b");
+    const auaQuestionWrap = document.getElementById("aua-question-wrap");
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  HELPERS
+    // ─────────────────────────────────────────────────────────────────────────
+    function showScreen(name) {
+      Object.values(screens).forEach(s => s.classList.remove("active"));
+      screens[name].classList.add("active");
+    }
+
+    function showModal(title, htmlContent, variant, options = {}) {
+      modalTitle.textContent  = title;
+      modalBox.className      = "modal" + (variant ? " " + variant : "");
+      modalButton.textContent = options.buttonLabel || "OK";
+      modalButton.hidden      = options.hideButton === true;
+
+      // Support raw HTML in body area
+      if (options.useHtml) {
+        modalBodyArea.innerHTML = htmlContent;
+      } else {
+        modalBodyArea.innerHTML = "";
+        const p = document.createElement("p");
+        p.className = "modal-text";
+        p.textContent = htmlContent;
+        modalBodyArea.appendChild(p);
+      }
+
+      modalLayer.classList.add("visible");
+      modalLayer.setAttribute("aria-hidden", "false");
+      if (!modalButton.hidden) modalButton.focus();
+    }
+
+    function hideModal() {
+      modalLayer.classList.remove("visible");
+      modalLayer.setAttribute("aria-hidden", "true");
+    }
+
+    function formatDuration(ms) {
+      const tot = Math.max(0, Math.ceil(ms / 1000));
+      return String(Math.floor(tot / 60)).padStart(2, "0") + ":" + String(tot % 60).padStart(2, "0");
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  BEHAVIOR LOCK
+    // ─────────────────────────────────────────────────────────────────────────
+    function saveBehaviorLock(until) {
+      behaviorLockUntil = until;
+      localStorage.setItem(BLOCK_STORAGE_KEY, String(until));
+    }
+
+    function clearBehaviorLock() {
+      behaviorLockUntil = 0;
+      lockReasonShown   = false;
+      localStorage.removeItem(BLOCK_STORAGE_KEY);
+      document.body.classList.remove("is-locked");
+      lockOverlay.classList.remove("visible");
+      hideModal();
+      bypassPasswordInput.value = "";
+      if (behaviorLockTimerId) { clearInterval(behaviorLockTimerId); behaviorLockTimerId = null; }
+    }
+
+    function renderBehaviorLock() {
+      const rem = behaviorLockUntil - Date.now();
+      if (rem <= 0) { clearBehaviorLock(); showModal("Blocco finito", "Il blocco è terminato, puoi tornare a giocare.", "success"); return; }
+      document.body.classList.add("is-locked");
+      lockOverlay.classList.add("visible");
+      lockCountdown.textContent = "Tempo rimanente: " + formatDuration(rem);
+    }
+
+    function startBehaviorLock(reasonText) {
+      saveBehaviorLock(Date.now() + BEHAVIOR_LOCK_MS);
+      lockText.textContent = reasonText || "Rilevato comportamento scorretto, avviato blocco di 10 minuti.";
+      renderBehaviorLock();
+      bypassPasswordInput.value = "";
+      if (behaviorLockTimerId) clearInterval(behaviorLockTimerId);
+      behaviorLockTimerId = setInterval(renderBehaviorLock, 1000);
+      if (!lockReasonShown) { showModal("Blocco attivo", lockText.textContent, "error", { hideButton: true }); lockReasonShown = true; }
+    }
+
+    function restoreBehaviorLock() {
+      const savedUntil = Number(localStorage.getItem(BLOCK_STORAGE_KEY) || "0");
+      if (savedUntil > Date.now()) {
+        behaviorLockUntil = savedUntil;
+        lockText.textContent = "Rilevato comportamento scorretto, avviato blocco di 10 minuti.";
+        bypassPasswordInput.value = "";
+        renderBehaviorLock();
+        behaviorLockTimerId = setInterval(renderBehaviorLock, 1000);
+        showModal("Blocco attivo", lockText.textContent, "error", { hideButton: true });
+        lockReasonShown = true;
+      } else {
+        clearBehaviorLock();
+      }
+    }
+
+    function triggerBehaviorViolation() {
+      if (Date.now() < behaviorLockUntil) return;
+      startBehaviorLock("Rilevato comportamento scorretto, avviato blocco di 10 minuti.");
+    }
+
+    function tryBypassLock() {
+      if (Date.now() >= behaviorLockUntil) return;
+      if (bypassPasswordInput.value.trim() === "zebedei") {
+        clearBehaviorLock();
+        showModal("Blocco disattivato", "Password corretta. Puoi tornare a giocare.", "success");
+        return;
+      }
+      showModal("Password errata", "La password inserita non è corretta.", "error");
+      bypassPasswordInput.focus();
+      bypassPasswordInput.select();
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  GAME TIMER
+    // ─────────────────────────────────────────────────────────────────────────
+    function startGameTimer() {
+      gameStartTime = Date.now();
+      if (gameTimerInterval) clearInterval(gameTimerInterval);
+      gameTimerInterval = setInterval(() => {
+        const elapsed = Date.now() - gameStartTime;
+        gameTimerEl.textContent = formatDuration(elapsed);
+        // No urgent threshold — unlimited time in this version
+      }, 500);
+    }
+
+    function stopGameTimer() {
+      if (gameTimerInterval) { clearInterval(gameTimerInterval); gameTimerInterval = null; }
+      gameElapsedMs = gameStartTime ? Date.now() - gameStartTime : 0;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  PROGRESS BAR
+    // ─────────────────────────────────────────────────────────────────────────
+    function buildProgressBar() {
+      progressBar.innerHTML = "";
+      squareStates = QUESTIONS.map(() => "neutral");
+      QUESTIONS.forEach((_, i) => {
+        const sq = document.createElement("div");
+        sq.className = "progress-sq" + (i === 0 ? " current" : "");
+        sq.id = "sq-" + i;
+        progressBar.appendChild(sq);
+      });
+    }
+
+    function markCurrentSquare(index) {
+      // Remove current highlight from all
+      document.querySelectorAll(".progress-sq").forEach(s => s.classList.remove("current"));
+      const sq = document.getElementById("sq-" + index);
+      if (sq) sq.classList.add("current");
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  QUESTION RENDERING
+    // ─────────────────────────────────────────────────────────────────────────
+    function renderQuestion(index) {
+      const q = QUESTIONS[index];
+      auaQnumber.textContent = `Domanda ${index + 1} di ${QUESTIONS.length}`;
+      auaQtext.textContent   = q.q;
+      auaBtnA.textContent    = q.a;
+      auaBtnB.textContent    = q.b;
+      auaBtnA.disabled = false;
+      auaBtnB.disabled = false;
+      auaBtnA.className = "aua-btn";
+      auaBtnB.className = "aua-btn";
+      auaFeedback.textContent = "";
+      auaFeedback.className   = "aua-feedback";
+      answersLocked = false;
+      markCurrentSquare(index);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  ANSWER HANDLING
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * squareStates[] is the single source of truth for what each square shows.
+     * Just sync the DOM to it.
+     */
+    function syncSquares() {
+      squareStates.forEach((state, i) => {
+        const sq = document.getElementById("sq-" + i);
+        if (sq) sq.className = "progress-sq " + state;
+      });
+    }
+
+    function handleAnswer(chosen) {
+      if (answersLocked || Date.now() < behaviorLockUntil) return;
+      answersLocked = true;
+
+      const q = QUESTIONS[currentQ];
+      const isCorrectForGame = (chosen === q.wrong); // clicked the "wrong" answer → correct move
+
+      const clickedBtn = chosen === "A" ? auaBtnA : auaBtnB;
+      const otherBtn   = chosen === "A" ? auaBtnB : auaBtnA;
+      otherBtn.disabled = true;
+
+      if (isCorrectForGame) {
+        // ✅ Answered wrong (correct for the game) — this square goes green
+        clickedBtn.className = "aua-btn flash-correct";
+        squareStates[currentQ] = "green";
+        syncSquares();
+        markCurrentSquare(currentQ);
+
+        auaFeedback.textContent = "✓ Sbagliato! Avanti un altro!";
+        auaFeedback.className   = "aua-feedback ok";
+
+        setTimeout(() => {
+          currentQ++;
+          if (currentQ >= QUESTIONS.length) {
+            stopGameTimer();
+            startCountdown();
+          } else {
+            renderQuestion(currentQ);
+          }
+        }, 700);
+
+      } else {
+        // ❌ Answered correctly (wrong for the game) — restart
+        clickedBtn.className = "aua-btn flash-wrong";
+
+        // The red square is only the furthest question ever failed.
+        // If this failure is further than the previous record, update it.
+        // If it's earlier, this square just becomes yellow like the rest.
+        const prevBestFailed = squareStates.indexOf("red"); // -1 if none yet
+
+        if (prevBestFailed === -1 || currentQ > prevBestFailed) {
+          // New record failure — current square goes red, old red (if any) goes yellow
+          if (prevBestFailed !== -1) squareStates[prevBestFailed] = "yellow";
+          squareStates[currentQ] = "red";
+        } else {
+          // Failed earlier than the record — just yellow
+          squareStates[currentQ] = "yellow";
+        }
+        // All green squares of this run → yellow
+        for (let i = 0; i < currentQ; i++) {
+          if (squareStates[i] === "green") squareStates[i] = "yellow";
+        }
+        syncSquares();
+
+        auaFeedback.textContent = "✗ Risposta corretta! Si ricomincia da capo…";
+        auaFeedback.className   = "aua-feedback wrong";
+        auaQuestionWrap.classList.add("shake");
+        setTimeout(() => auaQuestionWrap.classList.remove("shake"), 400);
+
+        setTimeout(() => {
+          currentQ = 0;
+          renderQuestion(0);
+        }, 1400);
+      }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  POST-GAME COUNTDOWN MODAL
+    // ─────────────────────────────────────────────────────────────────────────
+    function startCountdown() {
+      const elapsed = gameElapsedMs;
+      const label   = formatDuration(elapsed);
+      const halfMs  = Math.ceil(elapsed / 2);
+      let remaining = Math.max(1, Math.ceil(halfMs / 1000));
+
+      timeUsedLabel.textContent = label;
+      countdownDisplay.textContent = formatDuration(halfMs);
+      countdownDisplay.className = "countdown-display";
+      countdownRevealBtn.disabled = true;
+      countdownRevealBtn.style.opacity = "0.4";
+      countdownRevealBtn.textContent = "In attesa…";
+
+      countdownLayer.classList.add("visible");
+      countdownLayer.setAttribute("aria-hidden", "false");
+
+      const interval = setInterval(() => {
+        remaining--;
+        if (remaining <= 0) {
+          clearInterval(interval);
+          countdownDisplay.textContent = "00:00";
+          countdownDisplay.className = "countdown-display done";
+          countdownRevealBtn.disabled = false;
+          countdownRevealBtn.style.opacity = "1";
+          countdownRevealBtn.textContent = "🎁 Scopri l'indizio!";
+        } else {
+          countdownDisplay.textContent = formatDuration(remaining * 1000);
+        }
+      }, 1000);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  RULES MODAL
+    // ─────────────────────────────────────────────────────────────────────────
+    function showRulesModal(onConfirm) {
+      const rulesHtml = `
+        <p class="modal-text" style="margin-bottom:10px;">Benvenuti al gioco finale di <strong style="color:var(--accent)">Avanti un altro!</strong></p>
+        <ul class="rules-list">
+          <li>Ci sono <span class="rules-highlight">21 domande</span>, ognuna con due risposte possibili.</li>
+          <li>Dovete rispondere con la <span class="rules-highlight">risposta SBAGLIATA</span> alla domanda per andare avanti.</li>
+          <li>Se rispondete <em>correttamente</em>, si <span class="rules-highlight">ricomincia dalla prima domanda</span>.</li>
+          <li>Il tempo che impiegate sarà diviso a metà: quello è il <span class="rules-highlight">countdown</span> che dovrete aspettare per scoprire l'indizio!</li>
+          <li>Non uscite dalla pagina: verrà attivato un blocco da 10 minuti.</li>
+        </ul>
+      `;
+
+      modalTitle.textContent  = "📋 Regole del gioco";
+      modalBox.className      = "modal";
+      modalButton.textContent = "Ho capito, si parte!";
+      modalButton.hidden      = false;
+      modalBodyArea.innerHTML = rulesHtml;
+      modalLayer.classList.add("visible");
+      modalLayer.setAttribute("aria-hidden", "false");
+      modalButton.focus();
+
+      // Override button to start game
+      modalButton.onclick = () => {
+        hideModal();
+        modalButton.onclick = null; // restore default
+        onConfirm();
+      };
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  QUIZ SCREEN
+    // ─────────────────────────────────────────────────────────────────────────
+    document.getElementById("check-quiz").addEventListener("click", () => {
+      if (Date.now() < behaviorLockUntil) return;
+
+      const selectedTeam  = document.querySelector('input[name="team"]:checked');
+      const selectedLevel = document.querySelector('input[name="level"]:checked');
+
+      if (!selectedTeam || !selectedLevel) {
+        showModal("Attenzione", "Selezionate una risposta per entrambe le domande.", "warning");
+        return;
+      }
+
+      if (selectedTeam.value !== "squadra 1" || selectedLevel.value !== "livello 4") {
+        showModal("Codice errato", "Non è il codice corretto! Cercate altrove", "error");
+        return;
+      }
+
+      showScreen("riddle");
+      buildProgressBar();
+      renderQuestion(0);
+
+      // Show rules modal, then start timer on confirm
+      showRulesModal(() => {
+        startGameTimer();
+      });
+    });
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  ANSWER BUTTONS
+    // ─────────────────────────────────────────────────────────────────────────
+    auaBtnA.addEventListener("click", () => handleAnswer("A"));
+    auaBtnB.addEventListener("click", () => handleAnswer("B"));
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  COUNTDOWN REVEAL
+    // ─────────────────────────────────────────────────────────────────────────
+    countdownRevealBtn.addEventListener("click", () => {
+      countdownLayer.classList.remove("visible");
+      countdownLayer.setAttribute("aria-hidden", "true");
+      showScreen("success");
+      showModal("Corretto!", "Avete risolto il gioco. Potete svelare il prossimo indizio.", "success");
+    });
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  SUCCESS / CLUE
+    // ─────────────────────────────────────────────────────────────────────────
+    document.getElementById("reveal-clue-success").addEventListener("click", () => {
+      if (Date.now() < behaviorLockUntil) return;
+      document.getElementById("clue-box-success").hidden = false;
+      document.getElementById("reveal-clue-success").disabled = true;
+      document.getElementById("reveal-clue-success").textContent = "Indizio svelato";
+      showModal("Prossimo indizio", "Brilla di luce rubata.\nCambia forma ogni notte, eppure è sempre la stessa.", "success");
+    });
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  MODAL
+    // ─────────────────────────────────────────────────────────────────────────
+    modalButton.addEventListener("click", () => {
+      if (modalButton.onclick) return; // handled by rules modal
+      hideModal();
+    });
+    modalLayer.addEventListener("click", (event) => {
+      if (event.target === modalLayer && !modalButton.hidden && !modalButton.onclick) hideModal();
+    });
+
+    unlockButton.addEventListener("click", tryBypassLock);
+    bypassPasswordInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") { event.preventDefault(); tryBypassLock(); }
+    });
+
+    // ─────────────────────────────────────────────────────────────────────────
+    //  BEHAVIOR VIOLATION TRIGGERS
+    // ─────────────────────────────────────────────────────────────────────────
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") triggerBehaviorViolation();
+    });
+    window.addEventListener("pagehide", () => triggerBehaviorViolation());
+    window.addEventListener("beforeunload", (event) => {
+      triggerBehaviorViolation();
+      event.preventDefault();
+      event.returnValue = "";
+    });
+
+    restoreBehaviorLock();
+  </script>
+</body>
+</html>
